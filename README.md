@@ -19,6 +19,14 @@ Website thống kê và tìm kiếm doanh thu trên CSDL **ClassicModels**, sử
 | Frontend | HTML + CSS + Chart.js |
 | API | RESTful API |
 
+## Screenshots
+
+![Tổng quan Dashboard](demo/1.png)
+![Thống kê theo khách hàng](demo/2.png)
+![Thống kê theo thời gian](demo/3.png)
+![Thống kê theo mặt hàng](demo/4.png)
+![Tìm kiếm tổng hợp](demo/5.png)
+
 ## Cách chạy
 
 ### Yêu cầu

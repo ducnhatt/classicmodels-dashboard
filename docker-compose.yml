@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: classicmodels-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: classicmodels
+      MYSQL_USER: myuser
+      MYSQL_PASSWORD: mypassword
+    ports:
+      - "3306:3306"
+    volumes:
+      # Mount file SQL vào thư mục đặc biệt của MySQL container
+      # MySQL sẽ tự động chạy tất cả file .sql trong thư mục này khi khởi tạo lần đầu
+      - ./init-scripts:/docker-entrypoint-initdb.d
+      # Lưu trữ data xuống máy host để không bị mất dữ liệu khi xóa container (tùy chọn)
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:

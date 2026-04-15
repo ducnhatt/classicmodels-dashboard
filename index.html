@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassicModels Dashboard</title>
+  <meta name="description" content="Thống kê và tìm kiếm doanh thu theo khách hàng, thời gian, mặt hàng trên CSDL ClassicModels" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ───────────────────────── RESET & BASE ───────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d27;
+      --surface2:  #22263a;
+      --border:    #2e3347;
+      --primary:   #6366f1;
+      --primary-l: #818cf8;
+      --accent:    #f59e0b;
+      --green:     #10b981;
+      --red:       #ef4444;
+      --blue:      #3b82f6;
+      --text:      #e2e8f0;
+      --muted:     #94a3b8;
+      --radius:    14px;
+      --shadow:    0 4px 24px rgba(0,0,0,.4);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ───────────────────────── HEADER ───────────────────────── */
+    header {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+      padding: 28px 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+    header .logo { font-size: 2rem; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #fff; }
+    header p  { font-size: .85rem; color: #a5b4fc; margin-top: 2px; }
+
+    /* ───────────────────────── NAV TABS ───────────────────────── */
+    nav {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      padding: 12px 40px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 8px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-weight: 500;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    nav button:hover  { background: var(--surface2); color: var(--text); }
+    nav button.active { background: var(--primary); color: #fff; }
+
+    /* ───────────────────────── MAIN LAYOUT ───────────────────────── */
+    main { max-width: 1400px; margin: 0 auto; padding: 32px 40px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn .3s ease; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ───────────────────────── STAT CARDS ───────────────────────── */
+    .stat-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+    .stat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    }
+    .stat-card.indigo::before { background: var(--primary); }
+    .stat-card.amber::before  { background: var(--accent); }
+    .stat-card.green::before  { background: var(--green); }
+    .stat-card.blue::before   { background: var(--blue); }
+
+    .stat-card .icon  { font-size: 1.8rem; margin-bottom: 8px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; }
+    .stat-card .label { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+
+    /* ───────────────────────── SECTION CARDS ───────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+    .card-title span.badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: .7rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    /* ───────────────────────── CHART WRAPPER ───────────────────────── */
+    .chart-wrap { position: relative; height: 320px; }
+
+    /* ───────────────────────── SEARCH BAR ───────────────────────── */
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .search-row input,
+    .search-row select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: .9rem;
+      font-family: inherit;
+      flex: 1 1 180px;
+      transition: border-color .2s;
+    }
+    .search-row input:focus,
+    .search-row select:focus { outline: none; border-color: var(--primary); }
+    .search-row select option { background: var(--surface2); }
+
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+      font-family: inherit;
+    }
+    .btn:hover  { background: #4f46e5; }
+    .btn:active { transform: scale(.97); }
+    .btn.secondary { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+    .btn.secondary:hover { background: var(--border); }
+
+    /* ───────────────────────── TABLE ───────────────────────── */
+    .table-wrap { overflow-x: auto; border-radius: 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+    th {
+      background: var(--surface2);
+      color: var(--muted);
+      text-align: left;
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface2); }
+
+    .badge-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: .75rem;
+      font-weight: 600;
+    }
+    .badge-status.shipped  { background: #064e3b; color: var(--green); }
+    .badge-status.resolved { background: #1c1917; color: var(--accent); }
+    .badge-status.cancelled{ background: #450a0a; color: var(--red); }
+    .badge-status.on-hold  { background: #1e1b4b; color: var(--primary-l); }
+    .badge-status.default  { background: var(--surface2); color: var(--muted); }
+
+    /* ───────────────────────── SPINNER ───────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 20px; height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 8px; display: block; }
+
+    /* ───────────────────────── GRID 2 cols ───────────────────────── */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 24px;
+    }
+
+    /* ───────────────────────── FOOTER ───────────────────────── */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: .8rem;
+      padding: 24px;
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">🚗</div>
+  <div>
+    <h1>ClassicModels Dashboard</h1>
+    <p>Phân tích doanh thu · Tìm kiếm · Thống kê · RESTful API + ORM</p>
+  </div>
+</header>
+
+<!-- NAV TABS -->
+<nav id="mainNav">
+  <button class="active" onclick="switchTab('overview')">📊 Tổng quan</button>
+  <button onclick="switchTab('customer')">👥 Theo khách hàng</button>
+  <button onclick="switchTab('time')">📅 Theo thời gian</button>
+  <button onclick="switchTab('product')">📦 Theo mặt hàng</button>
+  <button onclick="switchTab('search')">🔍 Tìm kiếm</button>
+</nav>
+
+<main>
+
+  <!-- ══════════════════════ TAB: TỔNG QUAN ══════════════════════ -->
+  <div id="tab-overview" class="tab-content active">
+
+    <div class="stat-cards" id="statCards">
+      <div class="stat-card indigo"><div class="icon">💰</div><div class="value" id="totalRevenue">...</div><div class="label">Tổng doanh thu</div></div>
+      <div class="stat-card amber"><div class="icon">📋</div><div class="value" id="totalOrders">...</div><div class="label">Tổng đơn hàng</div></div>
+      <div class="stat-card green"><div class="icon">👥</div><div class="value" id="totalCustomers">...</div><div class="label">Khách hàng</div></div>
+      <div class="stat-card blue"><div class="icon">📦</div><div class="value" id="totalProducts">...</div><div class="label">Sản phẩm</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">🏆 Top 5 khách hàng <span class="badge">Pivot Chart</span></div>
+        <div class="chart-wrap"><canvas id="pivotChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📅 Doanh thu theo tháng</div>
+        <div class="chart-wrap"><canvas id="monthOverviewChart"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════ TAB: KHÁCH HÀNG ══════════════════════ -->
+  <div id="tab-customer" class="tab-content">
+
+    <div class="card">
+      <div class="card-title">💰 Doanh thu theo khách hàng (Top 10)</div>
+      <div class="chart-wrap"><canvas id="customerChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔍 Tìm kiếm khách hàng</div>
+      <div class="search-row">
+        <input id="custSearch" type="text" placeholder="Nhập tên khách hàng..." />
+        <select id="custCountry"><option value="">-- Tất cả quốc gia --</option></select>
+        <button class="btn" onclick="searchCustomers()">Tìm kiếm</button>
+        <button class="btn secondary" onclick="clearCustomers()">Xóa</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Tên khách hàng</th><th>Thành phố</th><th>Quốc gia</th></tr></thead>
+          <tbody id="custTable"><tr><td colspan="4"><div class="empty-state"><span class="icon">🔍</span>Nhập từ khóa để tìm kiếm</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════ TAB: THỜI GIAN ══════════════════════ -->
+  <div id="tab-time" class="tab-content">
+
+    <div class="card">
+      <div class="card-title">📈 Doanh thu theo tháng</div>
+      <div class="chart-wrap"><canvas id="timeChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔍 Tìm kiếm đơn hàng theo thời gian</div>
+      <div class="search-row">
+        <div style="display:flex;align-items:center;gap:6px;flex:1 1 200px">
+          <label style="font-size:.85rem;color:var(--muted);white-space:nowrap">Từ:</label>
+          <input id="fromDate" type="date" />
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex:1 1 200px">
+          <label style="font-size:.85rem;color:var(--muted);white-space:nowrap">Đến:</label>
+          <input id="toDate" type="date" />
+        </div>
+        <select id="orderStatus">
+          <option value="">-- Tất cả trạng thái --</option>
+          <option>Shipped</option><option>Resolved</option>
+          <option>Cancelled</option><option>On Hold</option>
+          <option>Disputed</option><option>In Process</option>
+        </select>
+        <button class="btn" onclick="searchOrders()">Tìm kiếm</button>
+        <button class="btn secondary" onclick="clearOrders()">Xóa</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mã đơn</th><th>Ngày đặt</th><th>Trạng thái</th><th>Khách hàng</th></tr></thead>
+          <tbody id="orderTable"><tr><td colspan="4"><div class="empty-state"><span class="icon">📋</span>Chọn khoảng thời gian để tìm kiếm</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════ TAB: MẶT HÀNG ══════════════════════ -->
+  <div id="tab-product" class="tab-content">
+
+    <div class="card">
+      <div class="card-title">📦 Doanh thu theo sản phẩm (Top 10)</div>
+      <div class="chart-wrap"><canvas id="productChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔍 Tìm kiếm sản phẩm</div>
+      <div class="search-row">
+        <input id="prodSearch" type="text" placeholder="Nhập tên sản phẩm..." />
+        <select id="prodLine"><option value="">-- Tất cả dòng sản phẩm --</option></select>
+        <button class="btn" onclick="searchProducts()">Tìm kiếm</button>
+        <button class="btn secondary" onclick="clearProducts()">Xóa</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mã</th><th>Tên sản phẩm</th><th>Dòng sản phẩm</th><th>Giá niêm yết</th></tr></thead>
+          <tbody id="prodTable"><tr><td colspan="4"><div class="empty-state"><span class="icon">📦</span>Nhập từ khóa để tìm kiếm</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════ TAB: TÌM KIẾM TỔNG HỢP ══════════════════════ -->
+  <div id="tab-search" class="tab-content">
+
+    <div class="card">
+      <div class="card-title">🔍 Tìm kiếm tổng hợp</div>
+      <div class="search-row">
+        <select id="searchType">
+          <option value="customers">👥 Khách hàng</option>
+          <option value="products">📦 Sản phẩm</option>
+          <option value="orders">📋 Đơn hàng</option>
+        </select>
+        <input id="globalSearch" type="text" placeholder="Nhập từ khóa tìm kiếm..." />
+        <button class="btn" onclick="globalSearchFn()">🔍 Tìm</button>
+      </div>
+      <div id="globalResults">
+        <div class="empty-state"><span class="icon">🔍</span>Chọn loại và nhập từ khóa để tìm kiếm</div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<footer>
+  ClassicModels Dashboard · FastAPI + SQLAlchemy ORM + RESTful API · Chart.js
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════════════ -->
+<script>
+const API = 'http://localhost:8000';
+const COLORS = ['#6366f1','#f59e0b','#10b981','#ef4444','#3b82f6','#8b5cf6','#06b6d4','#f97316','#ec4899','#a3e635'];
+const charts = {};
+
+// ─── TAB SWITCHING ───
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  if (name === 'customer' && !charts['customerChart'])   loadCustomerChart();
+  if (name === 'time'     && !charts['timeChart'])       loadTimeChart();
+  if (name === 'product'  && !charts['productChart'])    loadProductChart();
+  if (name === 'customer') loadCountries();
+  if (name === 'product')  loadProductLines();
+}
+
+// ─── CHART HELPERS ───
+function makeBarChart(id, labels, data, label='Doanh thu') {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        backgroundColor: COLORS.map(c => c + 'bb'),
+        borderColor: COLORS,
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#e2e8f0' } }, tooltip: { callbacks: { label: c => ' $' + c.parsed.y.toLocaleString() } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#2e3347' } },
+        y: { ticks: { color: '#94a3b8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e3347' } }
+      }
+    }
+  });
+}
+
+function makeLineChart(id, labels, data) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Doanh thu',
+        data,
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.15)',
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: '#6366f1',
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#e2e8f0' } }, tooltip: { callbacks: { label: c => ' $' + c.parsed.y.toLocaleString() } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#2e3347' } },
+        y: { ticks: { color: '#94a3b8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e3347' } }
+      }
+    }
+  });
+}
+
+function makeMultiLineChart(id, labels, datasets) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: datasets.map((ds, i) => ({
+        ...ds,
+        borderColor: COLORS[i % COLORS.length],
+        backgroundColor: COLORS[i % COLORS.length] + '22',
+        tension: 0.4, fill: false, pointRadius: 3
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#e2e8f0', boxWidth: 14 } }, tooltip: { callbacks: { label: c => ' $' + c.parsed.y.toLocaleString() } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#2e3347' } },
+        y: { ticks: { color: '#94a3b8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e3347' } }
+      }
+    }
+  });
+}
+
+// ─── OVERVIEW ───
+async function loadOverview() {
+  // Pivot chart (top 5 KH x tháng)
+  try {
+    const r = await fetch(`${API}/api/stats/pivot-customer-month`);
+    const d = await r.json();
+    if (d.labels && d.labels.length) makeMultiLineChart('pivotChart', d.labels, d.datasets);
+  } catch {}
+
+  // Month overview
+  try {
+    const r = await fetch(`${API}/api/stats/revenue-by-month`);
+    const d = await r.json();
+    makeLineChart('monthOverviewChart', d.labels, d.data);
+  } catch {}
+
+  // Stat cards via revenue-by-customer (dùng để tính tổng)
+  try {
+    const r = await fetch(`${API}/api/stats/revenue-by-customer?top=1000`);
+    const d = await r.json();
+    const total = d.data.reduce((a,b) => a+b, 0);
+    document.getElementById('totalRevenue').textContent = '$' + Math.round(total).toLocaleString();
+    document.getElementById('totalCustomers').textContent = d.labels.length;
+  } catch {}
+  try {
+    const r = await fetch(`${API}/api/search/orders?from_date=2000-01-01&to_date=2099-01-01`);
+    const d = await r.json();
+    document.getElementById('totalOrders').textContent = d.length + (d.length>=100?'+':'');
+  } catch {}
+  try {
+    const r = await fetch(`${API}/api/search/products`);
+    const d = await r.json();
+    document.getElementById('totalProducts').textContent = d.length;
+  } catch {}
+}
+
+// ─── CUSTOMER CHART ───
+async function loadCustomerChart() {
+  const r = await fetch(`${API}/api/stats/revenue-by-customer?top=10`);
+  const d = await r.json();
+  makeBarChart('customerChart', d.labels, d.data, 'Doanh thu ($)');
+}
+
+// ─── TIME CHART ───
+async function loadTimeChart() {
+  const r = await fetch(`${API}/api/stats/revenue-by-month`);
+  const d = await r.json();
+  makeLineChart('timeChart', d.labels, d.data);
+}
+
+// ─── PRODUCT CHART ───
+async function loadProductChart() {
+  const r = await fetch(`${API}/api/stats/revenue-by-product?top=10`);
+  const d = await r.json();
+  makeBarChart('productChart', d.labels, d.data, 'Doanh thu ($)');
+}
+
+// ─── COUNTRIES & PRODUCT LINES ───
+async function loadCountries() {
+  const sel = document.getElementById('custCountry');
+  if (sel.children.length > 1) return;
+  const r = await fetch(`${API}/api/meta/countries`);
+  const d = await r.json();
+  d.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+}
+
+async function loadProductLines() {
+  const sel = document.getElementById('prodLine');
+  if (sel.children.length > 1) return;
+  const r = await fetch(`${API}/api/meta/product-lines`);
+  const d = await r.json();
+  d.forEach(l => { const o = document.createElement('option'); o.value = l; o.textContent = l; sel.appendChild(o); });
+}
+
+// ─── SEARCH CUSTOMERS ───
+async function searchCustomers() {
+  const q = document.getElementById('custSearch').value;
+  const country = document.getElementById('custCountry').value;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (country) params.set('country', country);
+  const r = await fetch(`${API}/api/search/customers?${params}`);
+  const data = await r.json();
+  const tbody = document.getElementById('custTable');
+  if (!data.length) { tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">😕</span>Không tìm thấy kết quả</div></td></tr>`; return; }
+  tbody.innerHTML = data.map((c,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><strong>${c.customerName}</strong></td>
+      <td>${c.city || '-'}</td>
+      <td>${c.country || '-'}</td>
+    </tr>`).join('');
+}
+function clearCustomers() {
+  document.getElementById('custSearch').value = '';
+  document.getElementById('custCountry').value = '';
+  document.getElementById('custTable').innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">🔍</span>Nhập từ khóa để tìm kiếm</div></td></tr>`;
+}
+
+// ─── SEARCH ORDERS ───
+async function searchOrders() {
+  const from = document.getElementById('fromDate').value;
+  const to   = document.getElementById('toDate').value;
+  const status = document.getElementById('orderStatus').value;
+  const params = new URLSearchParams();
+  if (from) params.set('from_date', from);
+  if (to)   params.set('to_date', to);
+  if (status) params.set('status', status);
+  const r = await fetch(`${API}/api/search/orders?${params}`);
+  const data = await r.json();
+  const tbody = document.getElementById('orderTable');
+  if (!data.length) { tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">😕</span>Không tìm thấy đơn hàng</div></td></tr>`; return; }
+
+  const colorMap = { shipped:'shipped', resolved:'resolved', cancelled:'cancelled', 'on hold':'on-hold' };
+  tbody.innerHTML = data.map(o => {
+    const cls = colorMap[o.status.toLowerCase()] || 'default';
+    return `<tr>
+      <td>#${o.orderNumber}</td>
+      <td>${o.orderDate}</td>
+      <td><span class="badge-status ${cls}">${o.status}</span></td>
+      <td>${o.customerName}</td>
+    </tr>`;
+  }).join('');
+}
+function clearOrders() {
+  document.getElementById('fromDate').value = '';
+  document.getElementById('toDate').value = '';
+  document.getElementById('orderStatus').value = '';
+  document.getElementById('orderTable').innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">📋</span>Chọn khoảng thời gian để tìm kiếm</div></td></tr>`;
+}
+
+// ─── SEARCH PRODUCTS ───
+async function searchProducts() {
+  const q = document.getElementById('prodSearch').value;
+  const line = document.getElementById('prodLine').value;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (line) params.set('productLine', line);
+  const r = await fetch(`${API}/api/search/products?${params}`);
+  const data = await r.json();
+  const tbody = document.getElementById('prodTable');
+  if (!data.length) { tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">😕</span>Không tìm thấy sản phẩm</div></td></tr>`; return; }
+  tbody.innerHTML = data.map(p => `
+    <tr>
+      <td><code>${p.productCode}</code></td>
+      <td>${p.productName}</td>
+      <td>${p.productLine}</td>
+      <td>$${p.MSRP ? p.MSRP.toLocaleString() : '-'}</td>
+    </tr>`).join('');
+}
+function clearProducts() {
+  document.getElementById('prodSearch').value = '';
+  document.getElementById('prodLine').value = '';
+  document.getElementById('prodTable').innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="icon">📦</span>Nhập từ khóa để tìm kiếm</div></td></tr>`;
+}
+
+// ─── GLOBAL SEARCH ───
+async function globalSearchFn() {
+  const type = document.getElementById('searchType').value;
+  const q    = document.getElementById('globalSearch').value;
+  const params = new URLSearchParams({ q });
+  const r = await fetch(`${API}/api/search/${type}?${params}`);
+  const data = await r.json();
+  const container = document.getElementById('globalResults');
+
+  if (!data.length) {
+    container.innerHTML = `<div class="empty-state"><span class="icon">😕</span>Không có kết quả</div>`;
+    return;
+  }
+
+  const keys = Object.keys(data[0]);
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr>${keys.map(k => `<th>${k}</th>`).join('')}</tr></thead>
+        <tbody>${data.map(row => `<tr>${keys.map(k => `<td>${row[k] ?? '-'}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+// ─── INIT ───
+window.addEventListener('DOMContentLoaded', loadOverview);
+</script>
+
+</body>
+</html>
